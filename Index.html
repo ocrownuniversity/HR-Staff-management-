@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ocrown HR Management System</title>
+    
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-firestore.js"></script>
+
+    <style>
+        :root { --primary: #1a73e8; --bg: #f8f9fa; }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--bg); margin: 0; display: flex; justify-content: center; align-items: center; min-height: 100vh; }
+        .container { background: white; padding: 30px; border-radius: 15px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); width: 100%; max-width: 400px; text-align: center; }
+        .hidden { display: none !important; }
+        input { width: 100%; padding: 12px; margin: 15px 0; border: 1px solid #ddd; border-radius: 8px; box-sizing: border-box; font-size: 18px; text-align: center; }
+        button { width: 100%; padding: 12px; background: var(--primary); color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; font-size: 16px; }
+        button:hover { background: #1557b0; }
+        .status-card { margin-top: 20px; padding: 15px; border-radius: 8px; background: #e8f0fe; }
+        #log-list { text-align: left; font-size: 12px; max-height: 150px; overflow-y: auto; margin-top: 10px; }
+    </style>
+</head>
+<body>
+
+    <div id="login-section" class="container">
+        <h2>Ocrown HR Login</h2>
+        <p>Enter Security PIN</p>
+        <input type="password" id="pinInput" placeholder="••••" maxlength="6">
+        <button onclick="handleLogin()">Enter System</button>
+        <p id="login-msg" style="color:red; font-size:14px; margin-top:10px;"></p>
+    </div>
+
+    <div id="staff-section" class="container hidden">
+        <h2 id="welcome-name">Welcome</h2>
+        <p id="business-display" style="color:gray;"></p>
+        <div class="status-card">
+            <h3 id="current-status">Status: Off-Duty</h3>
+            <button id="clockBtn" onclick="toggleClock()">Clock In</button>
+        </div>
+        <button onclick="logout()" style="background:#666; margin-top:20px;">Logout</button>
+    </div>
+
+    <div id="admin-section" class="container hidden" style="max-width: 600px;">
+        <h2>Admin Dashboard</h2>
+        <div id="admin-controls" style="text-align: left;">
+            <h4>Recent Activity Logs</h4>
+            <div id="log-list">Loading logs...</div>
+        </div>
+        <button onclick="logout()" style="background:#666; margin-top:20px;">Logout</button>
+    </div>
+
+    <script>
+        // FIREBASE CONFIG (Ensure this matches your console exactly)
+        const firebaseConfig = {
+            apiKey: "AIzaSyAs-Kz9GZ_0WJ8p6S_xX4u4x5L9u8Y2Z1A", 
+            authDomain: "ocrown-6566d.firebaseapp.com",
+            projectId: "ocrown-6566d",
+            storageBucket: "ocrown-6566d.appspot.com",
+            messagingSenderId: "542247306263",
+            appId: "1:542247306263:web:079b768c740689b70b58e7"
+        };
+
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+
+        let currentUser = null;
+
+        async function handleLogin() {
+            const pin = document.getElementById('pinInput').value;
+            const msg = document.getElementById('login-msg');
+
+            try {
+                const doc = await db.collection("users").doc(pin).get();
+                if (doc.exists && doc.data().status === "active") {
+                    currentUser = { id: pin, ...doc.data() };
+                    showScreen(currentUser.role === 'admin' ? 'admin' : 'staff');
+                } else {
+                    msg.innerText = "Invalid PIN or Inactive Account";
+                }
+            } catch (e) { msg.innerText = "System Error. Try again."; }
+        }
+
+        function showScreen(role) {
+            document.getElementById('login-section').classList.add('hidden');
+            if (role === 'admin') {
+                document.getElementById('admin-section').classList.remove('hidden');
+                loadAdminLogs();
+            } else {
+                document.getElementById('staff-section').classList.remove('hidden');
+                document.getElementById('welcome-name').innerText = "Hello, " + (currentUser.name || "User");
+                document.getElementById('business-display').innerText = currentUser.businessId;
+            }
+        }
+
+        async function toggleClock() {
+            const btn = document.getElementById('clockBtn');
+            const statusText = document.getElementById('current-status');
+            const isClockingIn = btn.innerText === "Clock In";
+
+            try {
+                await db.collection("attendance").add({
+                    pin: currentUser.id,
+                    name: currentUser.name,
+                    businessId: currentUser.businessId,
+                    type: isClockingIn ? "IN" : "OUT",
+                    timestamp: firebase.firestore.FieldValue.serverTimestamp()
+                });
+                
+                btn.innerText = isClockingIn ? "Clock Out" : "Clock In";
+                statusText.innerText = isClockingIn ? "Status: Working" : "Status: Off-Duty";
+                btn.style.background = isClockingIn ? "#d93025" : "#1a73e8";
+            } catch (e) { alert("Action failed!"); }
+        }
+
+        async function loadAdminLogs() {
+            const logDiv = document.getElementById('log-list');
+            db.collection("attendance").orderBy("timestamp", "desc").limit(10).onSnapshot(snap => {
+                logDiv.innerHTML = "";
+                snap.forEach(doc => {
+                    const data = doc.data();
+                    const time = data.timestamp ? data.timestamp.toDate().toLocaleString() : "Just now";
+                    logDiv.innerHTML += `<div><b>${data.name}</b> clocked ${data.type} at ${time}</div><hr>`;
+                });
+            });
+        }
+
+        function logout() { location.reload(); }
+    </script>
+</body>
+</html>

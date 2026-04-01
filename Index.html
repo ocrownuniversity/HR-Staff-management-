@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
@@ -121,10 +121,3 @@
                     const time = data.timestamp ? data.timestamp.toDate().toLocaleString() : "Just now";
                     logDiv.innerHTML += `<div><b>${data.name}</b> clocked ${data.type} at ${time}</div><hr>`;
                 });
-            });
-        }
-
-        function logout() { location.reload(); }
-    </script>
-</body>
-</html>
